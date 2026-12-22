@@ -339,8 +339,28 @@ var $ = function(id){ return document.getElementById(id); };
 var answers = [], cur = 0, locked = false, myType = 0, seen = {}, io = null;
 
 var GA_ID = "G-XXXXXXXXXX"; /* 구글 애널리틱스 측정 ID로 바꿔 주세요 */
+/* 구글 시트 기록: Apps Script 웹 앱 주소(…/exec)를 붙여 넣으세요. 비워 두면 기록하지 않아요 */
+var SHEET_URL = "https://script.google.com/macros/s/AKfycbyB1XjFgHuboyhq783r8kIv0t6utNLle2Z55YyRPaFI-x6-m765tZsmhRA63iQJLMVm/exec";
+/* 같은 브라우저를 알아보는 익명 번호 (고유 방문자 수 계산용, 개인정보는 담지 않아요) */
+var VID = (function(){
+  try{
+    var v = localStorage.getItem("gift_vid");
+    if(!v){ v = Math.random().toString(36).slice(2,10) + Date.now().toString(36); localStorage.setItem("gift_vid", v); }
+    return v;
+  }catch(e){ return "anon"; }
+})();
+var SID = Math.random().toString(36).slice(2,10); /* 접속할 때마다 새로 생기는 번호 */
+function toSheet(name, data){
+  if(!SHEET_URL) return;
+  try{
+    var row = {time:new Date().toISOString(), vid:VID, sid:SID, event:name, data:data ? JSON.stringify(data) : ""};
+    /* text/plain으로 보내면 구글 쪽에서 사전 확인 없이 바로 받아요 */
+    fetch(SHEET_URL, {method:"POST", mode:"no-cors", keepalive:true, headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(row)});
+  }catch(e){}
+}
 function track(name, data){
   try{ (window.__giftEvents = window.__giftEvents || []).push({n:name, d:data||null, t:Date.now()}); }catch(e){}
+  toSheet(name, data);
   try{ if(window.gtag && GA_ID.indexOf("XXXX") < 0){ gtag("event", name, data || {}); } }catch(e){}
   /* 서비스 관심 버튼은 넷리파이 폼으로도 보내서 대시보드에서 바로 보이게 해요 */
   try{
@@ -698,6 +718,7 @@ function init(){
   });
 }
 init();
+track("visit", {ref: (document.referrer ? (function(){ try{ return new URL(document.referrer).hostname; }catch(e){ return ""; } })() : "")});
 </script>
 
 </body>
